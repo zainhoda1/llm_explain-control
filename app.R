@@ -146,7 +146,7 @@ server <- function(input, output, session) {
 
   # --- Dashboard chat ---------------------------------------------------------
 
-  chat <- chat_claude(system_prompt = system_prompt, model = "claude-sonnet-4-6")
+  chat <- chat_anthropic(system_prompt = system_prompt, model = "claude-sonnet-4-6")
   session_id <- session$token
 
   session$onFlushed(function() {
