@@ -4837,40 +4837,6 @@ font-weight: 800;
 
 
 
-<div class="cell">
-<div class="cell-output-display">
-<script>
-  (function() {
-    var mouseBuffer = [];
-
-    document.addEventListener("mousemove", function(e) {
-      mouseBuffer.push({
-        x: e.clientX,
-        y: e.clientY,
-        wx: window.innerWidth,
-        wy: window.innerHeight,
-        t: Date.now(),
-        pg: (typeof Shiny !== "undefined" && Shiny.shinyapp &&
-             Shiny.shinyapp.$inputValues &&
-             Shiny.shinyapp.$inputValues["sd_current_page"]) || ""
-      });
-    });
-
-    setInterval(function() {
-      if (mouseBuffer.length > 0 &&
-          typeof Shiny !== "undefined" && Shiny.setInputValue) {
-        var toSend = mouseBuffer.splice(0);
-        try {
-          Shiny.setInputValue("mouse_track", { events: toSend }, { priority: "event" });
-        } catch(e) {
-          mouseBuffer = toSend.concat(mouseBuffer);
-        }
-      }
-    }, 500);
-  })();
-</script>
-</div>
-</div>
 <div id="welcome" class="sd_page">
 <section id="dragon-dashboard-survey" class="level1">
 <h1>Dragon Dashboard Survey</h1>

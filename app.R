@@ -21,17 +21,24 @@ app_file <- function(...) {
   if (file.exists(local)) local else here::here(...)
 }
 
-# Chat logs, transcripts and mouse tracking go in this design's own logs/
-# folder, not the shared project root. Pinned at startup, when Shiny has the
-# working directory set to the app directory.
+# Chat logs and transcripts go in this design's own logs/ folder, not the shared
+# project root. Pinned at startup, when Shiny has the working directory set to
+# the app directory.
 options(chatapp.log_dir = normalizePath(getwd(), winslash = "/", mustWork = FALSE))
 
+source(app_file("R", "supabase_log.R"))
 source(app_file("R", "log_exchange.R"))
 source(app_file("R", "explain-plot.R"))
 
 # Data & config ---------------------------------------------------------------
 
-db <- sd_db_connect(ignore = TRUE)
+db <- sd_db_connect()
+
+# Mirror the logs to Supabase when .env supplies credentials; a no-op otherwise,
+# so the app still runs with files only. Uses the same SD_* variables as
+# sd_db_connect() above.
+sb_connect()
+onStop(sb_disconnect)
 
 dragons <- readr::read_csv(app_file("data", "dragons.csv"))
 
@@ -248,35 +255,6 @@ server <- function(input, output, session) {
     p <- current_plot()
     req(!is.null(p))
     explain_plot(chat, p)
-  })
-
-  # --- Mouse tracking (survey) ------------------------------------------------
-
-  observeEvent(input$mouse_track, {
-    tryCatch({
-      events <- input$mouse_track$events
-      message("[mouse] received, event count: ", length(events))
-      if (length(events) == 0) return()
-
-      df <- data.frame(
-        session_id = session$token,
-        page       = vapply(events, function(e) as.character(e$pg),  character(1)),
-        x          = vapply(events, function(e) as.integer(e$x),     integer(1)),
-        y          = vapply(events, function(e) as.integer(e$y),     integer(1)),
-        win_width  = vapply(events, function(e) as.integer(e$wx),    integer(1)),
-        win_height = vapply(events, function(e) as.integer(e$wy),    integer(1)),
-        timestamp  = vapply(events, function(e) as.numeric(e$t),     numeric(1)),
-        stringsAsFactors = FALSE
-      )
-
-      out_file     <- log_path("mouse_tracking.csv")
-      write_header <- !file.exists(out_file)
-      write.table(df, file = out_file, append = !write_header,
-                  sep = ",", col.names = write_header, row.names = FALSE, quote = TRUE)
-      message("[mouse] wrote ", nrow(df), " rows to ", out_file)
-    }, error = function(e) {
-      message("[mouse] ERROR: ", conditionMessage(e))
-    })
   })
 
   # --- Survey server ----------------------------------------------------------

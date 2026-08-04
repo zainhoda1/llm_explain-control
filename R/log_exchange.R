@@ -7,6 +7,10 @@
 #   logs/conversation_<session>.* the full verbatim transcript for one session,
 #                                 rewritten after every turn
 #
+# When a database is configured (see R/supabase_log.R) the same records are also
+# mirrored to Supabase, which is what survives a shinyapps.io restart. The files
+# are written first and unconditionally, so they remain the fallback record.
+#
 # `session_id` is `session$token`; pass it everywhere so events from concurrent
 # participants can be told apart.
 
@@ -36,6 +40,9 @@ log_path <- function(...) {
   }, error = function(e) {
     message("log_event failed: ", conditionMessage(e))
   })
+
+  # Best-effort mirror; a no-op when no database is configured
+  sb_log_event(fields)
 }
 
 .now <- function() format(Sys.time(), "%Y-%m-%d %H:%M:%S")
@@ -92,6 +99,10 @@ log_plot_code <- function(code, error = NULL, context = "main_chat",
 #' The event stream above can miss things (a stream that errors halfway, an
 #' image attached to a turn). This writes every turn ellmer is actually holding,
 #' so the stored conversation always matches what the model saw.
+#'
+#' `session_id` identifies the conversation, not always the session: the modal in
+#' explain-plot.R runs on a clone and passes `<token>_explain_plot_<n>` so its
+#' transcript is stored separately from the sidebar's.
 log_conversation <- function(chat, session_id, context = "main_chat") {
   tryCatch({
     turns <- chat$get_turns(include_system_prompt = TRUE)
@@ -113,6 +124,10 @@ log_conversation <- function(chat, session_id, context = "main_chat") {
         ))
       )
     })
+
+    # Mirror before the file writes, so a filesystem problem can't cost us the
+    # database copy too
+    sb_log_conversation(session_id, records, context = context)
 
     stem <- log_path(paste0("conversation_", session_id))
 
