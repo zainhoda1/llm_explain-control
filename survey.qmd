@@ -50,22 +50,6 @@ sd_question(
 )
 ```
 
-```{r}
-sd_question(
-  id     = "q1_confidence",
-  type   = "slider",
-  label  = "How confident are you in your answer to Q1?",
-  option = seq(0,10,1)
-)
-```
-
-```{r}
-sd_question(
-  id    = "q1_reasoning",
-  type  = "textarea",
-  label = "How did you decide on your answer to Q1? Please briefly describe your reasoning."
-)
-```
 
 ```{r}
 sd_question(
@@ -122,6 +106,24 @@ sd_question(
   )
 )
 ```
+
+```{r}
+sd_question(
+  id     = "q_confidence",
+  type   = "slider",
+  label  = "How confident are you in your answers?",
+  option = seq(0,10,1)
+)
+```
+
+```{r}
+sd_question(
+  id    = "q_reasoning",
+  type  = "textarea",
+  label = "How did you decide on your answer to the questions? Please briefly describe your reasoning."
+)
+```
+
 
 --- followup
 
