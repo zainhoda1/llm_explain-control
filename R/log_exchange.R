@@ -79,6 +79,18 @@ log_exchange <- function(user_msg, assistant_text, context = "main_chat",
   )
 }
 
+#' Log that a rendered PNG of the on-screen plot was attached to a user message
+#'
+#' The transcript dump below already marks which turns carried an image; this
+#' puts the same fact in the event stream, next to the query it was sent with.
+log_plot_image <- function(context = "main_chat", session_id = NA) {
+  .log_event(
+    list(timestamp = .now(), session_id = session_id, event = "plot_image_sent",
+         context = context),
+    "IMAGE: current plot attached to the user's message\n"
+  )
+}
+
 #' Log the ggplot code pulled out of an assistant reply, and whether it ran
 log_plot_code <- function(code, error = NULL, context = "main_chat",
                           session_id = NA) {

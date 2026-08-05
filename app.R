@@ -84,6 +84,31 @@ eval_plot_code <- function(code, df) {
   p
 }
 
+#' Is the user asking about the plot on screen, rather than for a new one?
+#'
+#' Gates whether we attach a PNG of the current plot to the message: the
+#' assistant only needs to see the rendered plot when it is being asked to read
+#' it, and an image on every turn is wasted tokens. Deliberately errs towards
+#' TRUE — a spurious image only costs tokens, a missing one leaves the assistant
+#' interpreting from the code it wrote instead of what the participant sees.
+wants_plot_interpretation <- function(txt) {
+  if (is.null(txt) || !nzchar(txt)) return(FALSE)
+
+  patterns <- c(
+    # Asked outright to read the plot
+    "\\b(explain|interpret|describ|summari[sz]|analy[sz]|clarify|walk me through)",
+    "\\b(tell me about|make sense of|thoughts on|comment on)\\b",
+    # Questions pointed at what is on screen
+    "\\bwhat\\b.*\\b(this|that|it|plot|chart|graph|figure|mean|show|tell|see|look|say)",
+    "\\b(why|how come)\\b",
+    "\\bwhich\\b.*\\b(highest|lowest|fastest|slowest|largest|smallest|biggest|widest|most|least|best|worst|more|less)\\b",
+    "\\b(takeaway|insight|conclusion|conclude|pattern|trend|outlier|spread|relationship|correlat|difference|meaningful|significant|surprising|stands? out)",
+    "\\b(this|that|the)\\s+(plot|chart|graph|figure|visuali[sz]ation)\\b"
+  )
+
+  grepl(paste(patterns, collapse = "|"), txt, ignore.case = TRUE, perl = TRUE)
+}
+
 message_plot <- function(txt, color = "grey40") {
   ggplot() +
     annotate("text", x = 0.5, y = 0.5, label = txt, size = 4.5, color = color) +
@@ -99,27 +124,7 @@ ui <- page_fillable(
   useBusyIndicators(),
   layout_columns(
     col_widths = c(6, 6),
-    # Left: the assistant, full height
-    card(
-      style = "min-height: 450px;",
-      card_header("Assistant"),
-      card_body(
-        class = "p-0",
-        chat_ui("chat", height = "100%")
-      ),
-      card_footer(
-        conditionalPanel(
-          condition = "output.has_plot",
-          actionLink(
-            "interpret_custom",
-            tagList(icon_explain, " Explain plot"),
-            class = "text-decoration-none",
-            aria_label = "Explain plot"
-          )
-        )
-      )
-    ),
-    # Right: plot on top, survey underneath
+    # Left: plot on top, assistant underneath
     layout_columns(
       col_widths = 12,
       row_heights = c(1, 1),
@@ -140,9 +145,29 @@ ui <- page_fillable(
         )
       ),
       card(
-        style = "min-height: 300px; overflow-y: auto;",
-        sd_ui()
+        style = "min-height: 300px;",
+        card_header("Assistant"),
+        card_body(
+          class = "p-0",
+          chat_ui("chat", height = "100%")
+        ),
+        card_footer(
+          conditionalPanel(
+            condition = "output.has_plot",
+            actionLink(
+              "interpret_custom",
+              tagList(icon_explain, " Explain plot"),
+              class = "text-decoration-none",
+              aria_label = "Explain plot"
+            )
+          )
+        )
       )
+    ),
+    # Right: the survey, full height
+    card(
+      style = "min-height: 450px; overflow-y: auto;",
+      sd_ui()
     )
   )
 )
@@ -173,16 +198,21 @@ server <- function(input, output, session) {
     user_msg <- input$chat_user_input
     log_query(user_msg, session_id = session_id)
 
-    # Show the assistant what is currently on screen, once per new plot, so it
-    # can answer questions about the plot and not just about its own code.
+    # When the participant asks the assistant to read the plot, hand it a PNG of
+    # what is actually on screen, so the interpretation comes from the rendered
+    # figure and not from the code the assistant remembers writing. Sent once per
+    # plot: ellmer keeps the image in the turn history, so later questions about
+    # the same plot can still see it.
     args <- list(user_msg)
     code <- plot_code()
     p    <- current_plot()
-    if (!is.null(p) && !identical(code, code_seen_by_llm())) {
+    if (!is.null(p) && wants_plot_interpretation(user_msg) &&
+        !identical(code, code_seen_by_llm())) {
       img <- tryCatch(plot_to_img_content(p), error = function(e) NULL)
       if (!is.null(img)) {
         args <- c(args, list(img))
         code_seen_by_llm(code)
+        log_plot_image(session_id = session_id)
       }
     }
 

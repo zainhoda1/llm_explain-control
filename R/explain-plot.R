@@ -72,6 +72,7 @@ explain_plot <- function(
   session$onFlushed(function() {
     user_msg <- "Interpret this plot, which is based on the current state of the data (i.e. with filtering applied, if any). Try to make specific observations if you can, but be conservative in drawing firm conclusions. Keep it brief, not more than 3-4 lines"
     log_query(user_msg, context = "explain_plot", session_id = session_id)
+    log_plot_image(context = "explain_plot", session_id = session_id)
     stream <- chat$stream_async(user_msg, img_content)
     shinychat::chat_append(chat_id, stream) %...>%
       (function(...) {
